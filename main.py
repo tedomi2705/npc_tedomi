@@ -41,6 +41,7 @@ class NPCBot(commands.Bot):
         self.redis = redis.Redis.from_url(redis_url, decode_responses=True)
         await self.redis.ping()
 
+        await self.load_extension("cogs.alarm")
         await self.load_extension("cogs.general")
         await self.load_extension("cogs.voice")
         self.health_server = await asyncio.start_server(
