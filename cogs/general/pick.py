@@ -1,10 +1,18 @@
 import random
 
+import discord
 from discord.ext import commands
 
 
+PICK_ALIAS_ROOTS = ("pick", "wahlen", "waehlen", "wybierz", "choisir", "elegir")
+PICK_ALIASES = [
+    *(f"{root}:" for root in PICK_ALIAS_ROOTS),
+    *PICK_ALIAS_ROOTS[1:],
+]
+
+
 class PickCommand:
-    @commands.command(aliases=["pick:", "wahlen", "wahlen:", "waehlen", "waehlen:", "wybierz", "wybierz:", "choisir", "choisir:", "elegir", "elegir:"])
+    @commands.command(aliases=PICK_ALIASES)
     async def pick(
         self,
         ctx,
@@ -22,4 +30,8 @@ class PickCommand:
             return
 
         selected = random.choice(options)
-        await ctx.reply(f"Tôi chọn: {selected}", mention_author=False)
+        await ctx.reply(
+            f"Tôi chọn: {selected}",
+            mention_author=False,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )

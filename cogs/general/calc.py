@@ -23,32 +23,61 @@ CALC_FUNCTIONS = {
 
 MAX_CALC_POWER = 100
 MAX_CALC_ABS_RESULT = 10**100
+MAX_CALC_EXPRESSION_LENGTH = 200
+MAX_CALC_AST_DEPTH = 30
+
+
+def _ensure_valid_number(value):
+    if isinstance(value, complex):
+        raise ValueError("Biểu thức không hợp lệ.")
+    if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+        raise ValueError("Kết quả quá lớn.")
+    if abs(value) > MAX_CALC_ABS_RESULT:
+        raise ValueError("Kết quả quá lớn.")
+    return value
 
 
 def calculate_expression(expression: str):
+    expression = expression.strip()
+    if len(expression) > MAX_CALC_EXPRESSION_LENGTH:
+        raise ValueError("Biểu thức quá dài.")
+
     expression = expression.replace("^", "**")
     tree = ast.parse(expression, mode="eval")
 
-    def eval_node(node):
-        if isinstance(node, ast.Expression):
-            return eval_node(node.body)
+    def eval_node(node, depth: int = 0):
+        if depth > MAX_CALC_AST_DEPTH:
+            raise ValueError("Biểu thức quá phức tạp.")
 
-        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
-            return node.value
+        if isinstance(node, ast.Expression):
+            return eval_node(node.body, depth + 1)
+
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, (int, float))
+            and not isinstance(node.value, bool)
+        ):
+            return _ensure_valid_number(node.value)
 
         if isinstance(node, ast.BinOp) and type(node.op) in CALC_OPERATORS:
-            left = eval_node(node.left)
-            right = eval_node(node.right)
-            if isinstance(node.op, ast.Pow) and abs(right) > MAX_CALC_POWER:
-                raise ValueError("Số mũ quá lớn.")
+            left = eval_node(node.left, depth + 1)
+            right = eval_node(node.right, depth + 1)
+            if isinstance(node.op, ast.Pow):
+                if abs(right) > MAX_CALC_POWER:
+                    raise ValueError("Số mũ quá lớn.")
+                if (
+                    abs(left) > 1
+                    and right > 0
+                    and right * math.log10(abs(left)) > 100
+                ):
+                    raise ValueError("Kết quả quá lớn.")
 
             result = CALC_OPERATORS[type(node.op)](left, right)
-            if abs(result) > MAX_CALC_ABS_RESULT:
-                raise ValueError("Kết quả quá lớn.")
-            return result
+            return _ensure_valid_number(result)
 
         if isinstance(node, ast.UnaryOp) and type(node.op) in CALC_OPERATORS:
-            return CALC_OPERATORS[type(node.op)](eval_node(node.operand))
+            result = CALC_OPERATORS[type(node.op)](eval_node(node.operand, depth + 1))
+            return _ensure_valid_number(result)
 
         if (
             isinstance(node, ast.Call)
@@ -57,7 +86,8 @@ def calculate_expression(expression: str):
             and len(node.args) == 1
             and not node.keywords
         ):
-            return CALC_FUNCTIONS[node.func.id](eval_node(node.args[0]))
+            result = CALC_FUNCTIONS[node.func.id](eval_node(node.args[0], depth + 1))
+            return _ensure_valid_number(result)
 
         raise ValueError("Biểu thức không hợp lệ.")
 
@@ -79,7 +109,13 @@ class CalcCommand:
         except ZeroDivisionError:
             await ctx.reply("Không thể chia cho 0.", mention_author=False)
             return
-        except (SyntaxError, ValueError, TypeError, OverflowError):
+        except (
+            SyntaxError,
+            ValueError,
+            TypeError,
+            OverflowError,
+            RecursionError,
+        ):
             await ctx.reply(
                 "Biểu thức không hợp lệ. Ví dụ: `tcalc (2 + 3) * 4`",
                 mention_author=False,
