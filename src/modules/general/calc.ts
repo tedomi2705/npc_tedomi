@@ -1,4 +1,8 @@
-import { type CommandContext, type CommandDefinition, MissingRequiredArgumentError } from "../../commands/types.ts";
+import {
+  type CommandContext,
+  type CommandDefinition,
+  MissingRequiredArgumentError,
+} from "../../commands/types.ts";
 
 export const MAX_CALC_POWER = 100;
 export const MAX_CALC_ABS_RESULT = 1e100;
@@ -23,7 +27,12 @@ type Token =
 type ExprNode =
   | { kind: "number"; value: number }
   | { kind: "unary"; op: "+" | "-"; operand: ExprNode }
-  | { kind: "binary"; op: "+" | "-" | "*" | "/" | "//" | "%" | "**"; left: ExprNode; right: ExprNode }
+  | {
+      kind: "binary";
+      op: "+" | "-" | "*" | "/" | "//" | "%" | "**";
+      left: ExprNode;
+      right: ExprNode;
+    }
   | { kind: "call"; fn: string; arg: ExprNode };
 
 const CALC_FUNCTIONS: Record<string, (x: number) => number> = {
@@ -149,7 +158,10 @@ class Parser {
       const tok = this.peek();
       if (
         tok.type === "op" &&
-        (tok.value === "*" || tok.value === "/" || tok.value === "//" || tok.value === "%")
+        (tok.value === "*" ||
+          tok.value === "/" ||
+          tok.value === "//" ||
+          tok.value === "%")
       ) {
         this.consume();
         const right = this.parseUnary();
@@ -266,13 +278,17 @@ function evalNode(node: ExprNode, depth = 1): number {
         case "%": {
           if (right === 0) throw new ZeroDivisionError();
           const rem = left % right;
-          return ensureValidNumber(rem === 0 ? 0 : ((rem + right) % right));
+          return ensureValidNumber(rem === 0 ? 0 : (rem + right) % right);
         }
         case "**": {
           if (Math.abs(right) > MAX_CALC_POWER) {
             throw new Error("Số mũ quá lớn.");
           }
-          if (Math.abs(left) > 1 && right > 0 && right * Math.log10(Math.abs(left)) > 100) {
+          if (
+            Math.abs(left) > 1 &&
+            right > 0 &&
+            right * Math.log10(Math.abs(left)) > 100
+          ) {
             throw new Error("Kết quả quá lớn.");
           }
           return ensureValidNumber(left ** right);

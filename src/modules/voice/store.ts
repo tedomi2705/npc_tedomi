@@ -9,8 +9,13 @@ export class VoiceChannelStore {
   private readonly ownsRedis: boolean;
   private readonly log: Logger;
 
-  constructor(options: { redisClient?: RedisLike; key?: string; logger?: Logger } = {}) {
-    this.key = options.key ?? process.env.VOICE_CHANNELS_REDIS_KEY ?? "npc:voice_channels";
+  constructor(
+    options: { redisClient?: RedisLike; key?: string; logger?: Logger } = {},
+  ) {
+    this.key =
+      options.key ??
+      process.env.VOICE_CHANNELS_REDIS_KEY ??
+      "npc:voice_channels";
     this.log = options.logger ?? logger;
     if (options.redisClient) {
       this.redis = options.redisClient;

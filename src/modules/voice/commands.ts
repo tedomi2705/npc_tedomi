@@ -5,7 +5,11 @@ import {
   type CommandDefinition,
 } from "../../commands/types.ts";
 import { createLogger } from "../../logger.ts";
-import { isVoiceTargetChannel, type VoiceManager, type VoiceTargetChannelLike } from "./manager.ts";
+import {
+  isVoiceTargetChannel,
+  type VoiceManager,
+  type VoiceTargetChannelLike,
+} from "./manager.ts";
 
 const logger = createLogger("npc.voice.commands");
 
@@ -36,7 +40,11 @@ export function resolveGuildVoiceChannelArg(
 ): GuildVoiceChannelWithPerms | null {
   const trimmed = rawArg.trim();
   const mentionMatch = /^<#(\d+)>$/.exec(trimmed);
-  const idCandidate = mentionMatch ? mentionMatch[1] : /^\d+$/.test(trimmed) ? trimmed : null;
+  const idCandidate = mentionMatch
+    ? mentionMatch[1]
+    : /^\d+$/.test(trimmed)
+      ? trimmed
+      : null;
 
   if (idCandidate) {
     const ch = guild.channels.cache.get(idCandidate);
@@ -49,7 +57,10 @@ export function resolveGuildVoiceChannelArg(
   let caseInsensitiveMatch: GuildVoiceChannelWithPerms | null = null;
   const lowerName = trimmed.toLowerCase();
   for (const ch of guild.channels.cache.values()) {
-    if (ch.type !== ChannelType.GuildVoice && ch.type !== ChannelType.GuildStageVoice) {
+    if (
+      ch.type !== ChannelType.GuildVoice &&
+      ch.type !== ChannelType.GuildStageVoice
+    ) {
       continue;
     }
     if (ch.name === trimmed) {
@@ -62,12 +73,15 @@ export function resolveGuildVoiceChannelArg(
   return caseInsensitiveMatch;
 }
 
-export function createVoiceCommands(manager: VoiceManager): CommandDefinition[] {
+export function createVoiceCommands(
+  manager: VoiceManager,
+): CommandDefinition[] {
   const joinCommand: CommandDefinition = {
     name: "join",
     qualifiedName: "join",
     category: "Voice",
-    description: "Kênh voice muốn bot tham gia; bỏ trống để dùng kênh hiện tại.",
+    description:
+      "Kênh voice muốn bot tham gia; bỏ trống để dùng kênh hiện tại.",
     usage: "tjoin [kênh voice]",
     guildOnly: true,
     async execute(ctx: CommandContext): Promise<void> {
@@ -82,7 +96,9 @@ export function createVoiceCommands(manager: VoiceManager): CommandDefinition[] 
         if (isVoiceTargetChannel(authorChannel)) {
           channel = authorChannel as unknown as GuildVoiceChannelWithPerms;
         } else {
-          await ctx.reply("Bạn phải ở trong một kênh voice hoặc chỉ định một kênh.");
+          await ctx.reply(
+            "Bạn phải ở trong một kênh voice hoặc chỉ định một kênh.",
+          );
           return;
         }
       } else {
@@ -100,7 +116,9 @@ export function createVoiceCommands(manager: VoiceManager): CommandDefinition[] 
           !perms.has(PermissionsBitField.Flags.ViewChannel) ||
           !perms.has(PermissionsBitField.Flags.Connect)
         ) {
-          await ctx.reply(`Bot không có quyền xem hoặc kết nối vào ${channel}.`);
+          await ctx.reply(
+            `Bot không có quyền xem hoặc kết nối vào ${channel}.`,
+          );
           return;
         }
 
@@ -121,15 +139,23 @@ export function createVoiceCommands(manager: VoiceManager): CommandDefinition[] 
         await manager.joinChannel(guild.id, channel);
       } catch (error) {
         if (isTimeoutError(error)) {
-          await ctx.reply(`Hết thời gian kết nối vào ${channel}, vui lòng thử lại.`);
+          await ctx.reply(
+            `Hết thời gian kết nối vào ${channel}, vui lòng thử lại.`,
+          );
           return;
         }
         if (error instanceof DiscordAPIError) {
-          logger.warn(`Failed joining channel ${channel.id} in guild ${guild.id}:`, error);
+          logger.warn(
+            `Failed joining channel ${channel.id} in guild ${guild.id}:`,
+            error,
+          );
           await ctx.reply(`Không thể vào ${channel}: ${error.message}`);
           return;
         }
-        logger.error(`Unexpected error joining channel ${channel.id} in guild ${guild.id}:`, error);
+        logger.error(
+          `Unexpected error joining channel ${channel.id} in guild ${guild.id}:`,
+          error,
+        );
         await ctx.reply(`Đã xảy ra lỗi khi vào ${channel}.`);
         return;
       }
@@ -142,7 +168,8 @@ export function createVoiceCommands(manager: VoiceManager): CommandDefinition[] 
     name: "leave",
     qualifiedName: "leave",
     category: "Voice",
-    description: "Rời khỏi kênh voice hiện tại và xoá trạng thái tự kết nối lại.",
+    description:
+      "Rời khỏi kênh voice hiện tại và xoá trạng thái tự kết nối lại.",
     usage: "tleave",
     guildOnly: true,
     async execute(ctx: CommandContext): Promise<void> {

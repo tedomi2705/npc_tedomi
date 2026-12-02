@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { EmbedBuilder } from "discord.js";
 import type { CommandContext } from "../../commands/types.ts";
 import { createLogger, type Logger } from "../../logger.ts";
-import { AbortError, defaultClock, delay, type TimerClock, waitUntil } from "../../utils/timer.ts";
+import {
+  AbortError,
+  defaultClock,
+  delay,
+  type TimerClock,
+  waitUntil,
+} from "../../utils/timer.ts";
 import { type AlarmRecord, AlarmStore, parseAlarmRecord } from "./store.ts";
 
 export const MAX_ALARM_SECONDS = 30 * 24 * 60 * 60;
@@ -85,7 +91,10 @@ function isPermanentDiscordError(error: unknown): boolean {
   if (err.status === 404 || err.status === 403) {
     return true;
   }
-  if (typeof err.code === "number" && PERMANENT_DISCORD_ERROR_CODES.has(err.code)) {
+  if (
+    typeof err.code === "number" &&
+    PERMANENT_DISCORD_ERROR_CODES.has(err.code)
+  ) {
     return true;
   }
   return false;
@@ -164,7 +173,10 @@ export class AlarmManager {
         await this.sendAlarm(record, controller.signal);
       } catch (error) {
         if (!(error instanceof AbortError)) {
-          this.logger.error(`Unexpected error in scheduled alarm ${record.alarmId}:`, error);
+          this.logger.error(
+            `Unexpected error in scheduled alarm ${record.alarmId}:`,
+            error,
+          );
         }
       } finally {
         if (this.alarmTasks.get(record.alarmId) === controller) {
@@ -177,7 +189,10 @@ export class AlarmManager {
   }
 
   async sendAlarm(record: AlarmRecord, signal?: AbortSignal): Promise<void> {
-    const attempts: ReadonlyArray<number | null> = [null, ...ALARM_SEND_RETRY_DELAYS];
+    const attempts: ReadonlyArray<number | null> = [
+      null,
+      ...ALARM_SEND_RETRY_DELAYS,
+    ];
 
     for (let idx = 0; idx < attempts.length; idx += 1) {
       const retryDelay = attempts[idx];
@@ -248,7 +263,11 @@ export class AlarmManager {
     return randomUUID();
   }
 
-  async createAlarm(ctx: CommandContext, duration: string, message: string): Promise<void> {
+  async createAlarm(
+    ctx: CommandContext,
+    duration: string,
+    message: string,
+  ): Promise<void> {
     let seconds: number;
     try {
       seconds = parseAlarmDuration(duration);
@@ -288,7 +307,9 @@ export class AlarmManager {
       return;
     }
 
-    const alarms = records.filter((record) => record.authorId === ctx.message.author.id);
+    const alarms = records.filter(
+      (record) => record.authorId === ctx.message.author.id,
+    );
 
     if (alarms.length === 0) {
       const embed = new EmbedBuilder()
@@ -306,7 +327,9 @@ export class AlarmManager {
     });
 
     if (alarms.length > MAX_ALARM_LIST_ITEMS) {
-      lines.push(`- ... và ${alarms.length - MAX_ALARM_LIST_ITEMS} alarm khác.`);
+      lines.push(
+        `- ... và ${alarms.length - MAX_ALARM_LIST_ITEMS} alarm khác.`,
+      );
     }
 
     const embed = new EmbedBuilder()
@@ -317,7 +340,10 @@ export class AlarmManager {
     await ctx.reply({ embeds: [embed] });
   }
 
-  async unsetAlarm(ctx: CommandContext, rawAlarmId?: string | null): Promise<void> {
+  async unsetAlarm(
+    ctx: CommandContext,
+    rawAlarmId?: string | null,
+  ): Promise<void> {
     const alarmId = (rawAlarmId ?? "").trim();
     if (!alarmId) {
       await ctx.reply("Cú pháp: `talarm unset [id]`.");
@@ -334,7 +360,9 @@ export class AlarmManager {
     try {
       record = parseAlarmRecord(alarmId, rawAlarm);
     } catch {
-      this.logger.warn(`Deleting corrupt alarm payload during unset: ${alarmId}`);
+      this.logger.warn(
+        `Deleting corrupt alarm payload during unset: ${alarmId}`,
+      );
       await this.store.delete(alarmId);
       const controller = this.alarmTasks.get(alarmId);
       if (controller) {

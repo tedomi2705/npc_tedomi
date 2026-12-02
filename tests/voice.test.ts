@@ -1,7 +1,10 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, test } from "bun:test";
 import { ChannelType, DiscordAPIError, PermissionsBitField } from "discord.js";
-import { ChannelNotFoundError, createCommandContext } from "../src/commands/types.ts";
+import {
+  ChannelNotFoundError,
+  createCommandContext,
+} from "../src/commands/types.ts";
 import {
   createVoiceCommands,
   type JoinVoiceOptions,
@@ -54,7 +57,11 @@ class FakeVoiceConnection extends EventEmitter implements VoiceConnectionLike {
   state: { status: VoiceConnectionStatus };
   destroyed = false;
 
-  constructor(guildId: string, channelId: string | null, status = VoiceConnectionStatus.Ready) {
+  constructor(
+    guildId: string,
+    channelId: string | null,
+    status = VoiceConnectionStatus.Ready,
+  ) {
     super();
     this.joinConfig = { guildId, channelId };
     this.state = { status };
@@ -158,7 +165,11 @@ function makeDummyClient() {
   };
 }
 
-function makeChannel(guildId: string, channelId: string, name = "General"): VoiceTargetChannelLike {
+function makeChannel(
+  guildId: string,
+  channelId: string,
+  name = "General",
+): VoiceTargetChannelLike {
   const guildChannels = new Map<string, unknown>();
   const channel: VoiceTargetChannelLike = {
     id: channelId,
@@ -186,7 +197,10 @@ describe("VoiceChannelStore & VoiceManager", () => {
       bad: "789",
       "999": "oops",
     });
-    const store = new VoiceChannelStore({ redisClient: fakeRedis, key: "test:voice" });
+    const store = new VoiceChannelStore({
+      redisClient: fakeRedis,
+      key: "test:voice",
+    });
     const loaded = await store.loadAll();
     expect(Array.from(loaded.entries())).toEqual([["123", "456"]]);
   });
@@ -194,16 +208,27 @@ describe("VoiceChannelStore & VoiceManager", () => {
   test("joinChannel persists only on success and holds guild lock during store write", async () => {
     const { client, activities } = makeDummyClient();
     const fakeRedis = new FakeRedis();
-    const store = new VoiceChannelStore({ redisClient: fakeRedis, key: "test:voice" });
+    const store = new VoiceChannelStore({
+      redisClient: fakeRedis,
+      key: "test:voice",
+    });
     const transport = new FakeVoiceTransport();
-    const manager = new VoiceManager(client, { store, transport, reconcileSeconds: 999 });
+    const manager = new VoiceManager(client, {
+      store,
+      transport,
+      reconcileSeconds: 999,
+    });
     await manager.initialize();
 
     const channel = makeChannel("100", "200");
 
     // Failing join must NOT persist to Redis or voiceChannels
-    transport.nextJoinError = Object.assign(new Error("timed out"), { name: "TimeoutError" });
-    await expect(manager.joinChannel("100", channel)).rejects.toThrow("timed out");
+    transport.nextJoinError = Object.assign(new Error("timed out"), {
+      name: "TimeoutError",
+    });
+    await expect(manager.joinChannel("100", channel)).rejects.toThrow(
+      "timed out",
+    );
     expect(manager.voiceChannels.has("100")).toBe(false);
     expect(fakeRedis.data.size).toBe(0);
 
@@ -229,9 +254,16 @@ describe("VoiceChannelStore & VoiceManager", () => {
   test("leaveGuild clears leavingGuilds even when destroy throws", async () => {
     const { client } = makeDummyClient();
     const fakeRedis = new FakeRedis({ "100": "200" });
-    const store = new VoiceChannelStore({ redisClient: fakeRedis, key: "test:voice" });
+    const store = new VoiceChannelStore({
+      redisClient: fakeRedis,
+      key: "test:voice",
+    });
     const transport = new FakeVoiceTransport();
-    const conn = new FakeVoiceConnection("100", "200", VoiceConnectionStatus.Ready);
+    const conn = new FakeVoiceConnection(
+      "100",
+      "200",
+      VoiceConnectionStatus.Ready,
+    );
     conn.destroy = () => {
       throw new Error("boom");
     };
@@ -251,7 +283,10 @@ describe("VoiceChannelStore & VoiceManager", () => {
   test("resolveVoiceChannel preserves Redis on unavailable/5xx and deletes on 404", async () => {
     const { client, guilds, setFetchImpl } = makeDummyClient();
     const fakeRedis = new FakeRedis();
-    const store = new VoiceChannelStore({ redisClient: fakeRedis, key: "test:voice" });
+    const store = new VoiceChannelStore({
+      redisClient: fakeRedis,
+      key: "test:voice",
+    });
     const manager = new VoiceManager(client, { store });
     await manager.initialize();
 
@@ -291,7 +326,10 @@ describe("VoiceChannelStore & VoiceManager", () => {
   test("handleConnectionDisconnected recovers in-place or destroys and schedules reconnect", async () => {
     const { client } = makeDummyClient();
     const fakeRedis = new FakeRedis({ "100": "200" });
-    const store = new VoiceChannelStore({ redisClient: fakeRedis, key: "test:voice" });
+    const store = new VoiceChannelStore({
+      redisClient: fakeRedis,
+      key: "test:voice",
+    });
     const transport = new FakeVoiceTransport();
     const manager = new VoiceManager(client, {
       store,
@@ -301,7 +339,11 @@ describe("VoiceChannelStore & VoiceManager", () => {
     await manager.initialize();
 
     // Case 1: recovers in-place -> NOT destroyed, no fallback reconnect timer
-    const recoveringConn = new FakeVoiceConnection("100", "200", VoiceConnectionStatus.Disconnected);
+    const recoveringConn = new FakeVoiceConnection(
+      "100",
+      "200",
+      VoiceConnectionStatus.Disconnected,
+    );
     transport.entersStateImpl = async (conn, status) => {
       if (status === VoiceConnectionStatus.Signalling) {
         return conn;
@@ -313,7 +355,11 @@ describe("VoiceChannelStore & VoiceManager", () => {
     expect(manager.reconnectTasks.has("100")).toBe(false);
 
     // Case 2: cannot recover in-place -> destroyed & schedules fallback reconnect
-    const deadConn = new FakeVoiceConnection("100", "200", VoiceConnectionStatus.Disconnected);
+    const deadConn = new FakeVoiceConnection(
+      "100",
+      "200",
+      VoiceConnectionStatus.Disconnected,
+    );
     transport.entersStateImpl = async () => {
       throw new Error("timeout");
     };
@@ -327,8 +373,14 @@ describe("VoiceChannelStore & VoiceManager", () => {
   test("onVoiceStateUpdate schedules and cancels fallback reconnect", async () => {
     const { client } = makeDummyClient();
     const fakeRedis = new FakeRedis({ "100": "200" });
-    const store = new VoiceChannelStore({ redisClient: fakeRedis, key: "test:voice" });
-    const manager = new VoiceManager(client, { store, reconnectGraceSeconds: 60 });
+    const store = new VoiceChannelStore({
+      redisClient: fakeRedis,
+      key: "test:voice",
+    });
+    const manager = new VoiceManager(client, {
+      store,
+      reconnectGraceSeconds: 60,
+    });
     await manager.initialize();
 
     manager.onVoiceStateUpdate(
@@ -352,9 +404,16 @@ describe("VoiceChannelStore & VoiceManager", () => {
   test("tjoin validates permissions, userLimit, channel resolution, and tleave replies", async () => {
     const { client } = makeDummyClient();
     const fakeRedis = new FakeRedis();
-    const store = new VoiceChannelStore({ redisClient: fakeRedis, key: "test:voice" });
+    const store = new VoiceChannelStore({
+      redisClient: fakeRedis,
+      key: "test:voice",
+    });
     const transport = new FakeVoiceTransport();
-    const manager = new VoiceManager(client, { store, transport, reconcileSeconds: 999 });
+    const manager = new VoiceManager(client, {
+      store,
+      transport,
+      reconcileSeconds: 999,
+    });
     await manager.initialize();
 
     const [joinCmd, leaveCmd] = createVoiceCommands(manager);
@@ -417,7 +476,9 @@ describe("VoiceChannelStore & VoiceManager", () => {
     });
 
     // Unknown channel arg -> ChannelNotFoundError
-    await expect(joinCmd.execute(makeCtx("unknown").ctx)).rejects.toThrow(ChannelNotFoundError);
+    await expect(joinCmd.execute(makeCtx("unknown").ctx)).rejects.toThrow(
+      ChannelNotFoundError,
+    );
 
     // Channel full
     const fullReply = makeCtx("voice room");

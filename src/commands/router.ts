@@ -32,7 +32,10 @@ export class CommandRouter {
   private readonly lookup = new Map<string, CommandDefinition>();
   private readonly logger: Logger;
 
-  constructor(commands: readonly CommandDefinition[] = [], logger = createLogger("npc.router")) {
+  constructor(
+    commands: readonly CommandDefinition[] = [],
+    logger = createLogger("npc.router"),
+  ) {
     this.logger = logger;
     for (const command of commands) {
       this.register(command);
@@ -73,7 +76,11 @@ export class CommandRouter {
       return null;
     }
 
-    if (rootCommand.subcommands && rootCommand.subcommands.length > 0 && restAfterHead) {
+    if (
+      rootCommand.subcommands &&
+      rootCommand.subcommands.length > 0 &&
+      restAfterHead
+    ) {
       const [subToken, restAfterSub] = splitFirstToken(restAfterHead);
       const lowerSub = subToken.toLowerCase();
       const subCommand = rootCommand.subcommands.find(
@@ -136,6 +143,9 @@ export class CommandRouter {
       return;
     }
 
-    this.logger.error(`Unhandled error in command ${ctx.command.qualifiedName}:`, error);
+    this.logger.error(
+      `Unhandled error in command ${ctx.command.qualifiedName}:`,
+      error,
+    );
   }
 }

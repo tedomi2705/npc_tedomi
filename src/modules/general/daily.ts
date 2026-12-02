@@ -1,4 +1,7 @@
-import type { CommandContext, CommandDefinition } from "../../commands/types.ts";
+import type {
+  CommandContext,
+  CommandDefinition,
+} from "../../commands/types.ts";
 
 export const dailyCommand: CommandDefinition = {
   name: "daily",

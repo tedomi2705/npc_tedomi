@@ -99,7 +99,12 @@ export function quoteSnowflakeFields(raw: string): string {
 }
 
 function parseSnowflake(value: unknown, fieldName: string): string {
-  const str = typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
+  const str =
+    typeof value === "string"
+      ? value
+      : typeof value === "number"
+        ? String(value)
+        : "";
   if (!/^\d+$/.test(str)) {
     throw new Error(`Invalid snowflake for ${fieldName}`);
   }
@@ -138,7 +143,8 @@ export function parseAlarmRecord(alarmId: string, raw: string): AlarmRecord {
   const message = String(payload.message);
 
   const rawLink = payload.message_link;
-  const messageLink = rawLink !== undefined && rawLink !== null ? String(rawLink) : null;
+  const messageLink =
+    rawLink !== undefined && rawLink !== null ? String(rawLink) : null;
 
   return {
     alarmId,
@@ -156,7 +162,9 @@ export class AlarmStore {
   private readonly ownsRedis: boolean;
   private readonly log: Logger;
 
-  constructor(options: { redisClient?: RedisLike; key?: string; logger?: Logger } = {}) {
+  constructor(
+    options: { redisClient?: RedisLike; key?: string; logger?: Logger } = {},
+  ) {
     this.key = options.key ?? process.env.ALARMS_REDIS_KEY ?? "npc:alarms";
     this.log = options.logger ?? logger;
     if (options.redisClient) {
@@ -191,7 +199,11 @@ export class AlarmStore {
   }
 
   async save(record: AlarmRecord): Promise<void> {
-    await this.redis.hset(this.key, record.alarmId, serializeAlarmRecord(record));
+    await this.redis.hset(
+      this.key,
+      record.alarmId,
+      serializeAlarmRecord(record),
+    );
   }
 
   async delete(alarmId: string): Promise<void> {

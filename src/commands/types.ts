@@ -92,7 +92,9 @@ export function createCommandContext(
       }
       return message.reply({
         ...contentOrOptions,
-        allowedMentions: contentOrOptions.allowedMentions ?? { repliedUser: false },
+        allowedMentions: contentOrOptions.allowedMentions ?? {
+          repliedUser: false,
+        },
       });
     },
   };

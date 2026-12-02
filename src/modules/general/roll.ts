@@ -1,4 +1,8 @@
-import { type CommandContext, type CommandDefinition, MissingRequiredArgumentError } from "../../commands/types.ts";
+import {
+  type CommandContext,
+  type CommandDefinition,
+  MissingRequiredArgumentError,
+} from "../../commands/types.ts";
 
 function parseStrictInt(raw: string): number | null {
   if (!/^[+-]?\d+$/.test(raw)) {

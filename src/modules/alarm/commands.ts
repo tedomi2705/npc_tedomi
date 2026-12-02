@@ -1,4 +1,7 @@
-import type { CommandContext, CommandDefinition } from "../../commands/types.ts";
+import type {
+  CommandContext,
+  CommandDefinition,
+} from "../../commands/types.ts";
 import type { AlarmManager } from "./manager.ts";
 
 export function createAlarmCommand(manager: AlarmManager): CommandDefinition {

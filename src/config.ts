@@ -35,9 +35,13 @@ export function loadConfig(): BotConfig {
     healthUnreadyExitSeconds: parseIntEnv("HEALTH_UNREADY_EXIT_SECONDS", 300),
     healthReadTimeoutSeconds: parseFloatEnv("HEALTH_READ_TIMEOUT_SECONDS", 2.0),
     logLevel: (process.env.LOG_LEVEL || "INFO").toUpperCase(),
-    voiceChannelsRedisKey: process.env.VOICE_CHANNELS_REDIS_KEY || "npc:voice_channels",
+    voiceChannelsRedisKey:
+      process.env.VOICE_CHANNELS_REDIS_KEY || "npc:voice_channels",
     alarmsRedisKey: process.env.ALARMS_REDIS_KEY || "npc:alarms",
-    voiceReconnectGraceSeconds: parseIntEnv("VOICE_RECONNECT_GRACE_SECONDS", 15),
+    voiceReconnectGraceSeconds: parseIntEnv(
+      "VOICE_RECONNECT_GRACE_SECONDS",
+      15,
+    ),
     voiceReconcileSeconds: parseIntEnv("VOICE_RECONCILE_SECONDS", 120),
   };
 }

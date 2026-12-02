@@ -1,9 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { createCommandContext, MissingRequiredArgumentError } from "../src/commands/types.ts";
-import { calcCommand, calculateExpression, ZeroDivisionError } from "../src/modules/general/calc.ts";
+import {
+  createCommandContext,
+  MissingRequiredArgumentError,
+} from "../src/commands/types.ts";
+import {
+  calcCommand,
+  calculateExpression,
+  ZeroDivisionError,
+} from "../src/modules/general/calc.ts";
 import { dailyCommand } from "../src/modules/general/daily.ts";
 import { lietCommand } from "../src/modules/general/liet.ts";
-import { createPickCommand, PICK_ALIASES } from "../src/modules/general/pick.ts";
+import {
+  createPickCommand,
+  PICK_ALIASES,
+} from "../src/modules/general/pick.ts";
 import {
   DEFAULT_QR_URL,
   normalizeQrQuery,
@@ -72,13 +82,17 @@ describe("calc", () => {
 
   test("calcCommand handles zero division, syntax errors, and missing args", async () => {
     const { message, replies } = makeFakeMessage();
-    await calcCommand.execute(createCommandContext(message, calcCommand, "1 / 0"));
+    await calcCommand.execute(
+      createCommandContext(message, calcCommand, "1 / 0"),
+    );
     expect(replies[0]).toEqual({
       content: "Không thể chia cho 0.",
       allowedMentions: { repliedUser: false },
     });
 
-    await calcCommand.execute(createCommandContext(message, calcCommand, "bad +"));
+    await calcCommand.execute(
+      createCommandContext(message, calcCommand, "bad +"),
+    );
     expect(replies[1]).toEqual({
       content: "Biểu thức không hợp lệ. Ví dụ: `tcalc (2 + 3) * 4`",
       allowedMentions: { repliedUser: false },
@@ -94,7 +108,9 @@ describe("qr", () => {
   test("normalizes Vietnamese diacritics and legacy mention format", () => {
     expect(normalizeQrQuery("  Đương ")).toBe("duong");
     expect(normalizeQrQuery("Ỏn")).toBe("on");
-    expect(normalizeQrQuery("<@!466503036316155915>")).toBe("<@466503036316155915>");
+    expect(normalizeQrQuery("<@!466503036316155915>")).toBe(
+      "<@466503036316155915>",
+    );
   });
 
   test("resolves default and named targets", () => {
@@ -194,11 +210,16 @@ describe("simple general commands", () => {
 
     await dailyCommand.execute(createCommandContext(message, dailyCommand, ""));
     await lietCommand.execute(createCommandContext(message, lietCommand, ""));
-    await randomCommand.execute(createCommandContext(message, randomCommand, ""));
-    await zypageCommand.execute(createCommandContext(message, zypageCommand, ""));
+    await randomCommand.execute(
+      createCommandContext(message, randomCommand, ""),
+    );
+    await zypageCommand.execute(
+      createCommandContext(message, zypageCommand, ""),
+    );
 
     expect(replies[0]).toEqual({
-      content: "<@123>, bạn đã nhận được không gì cả eheheeh\nchơi `odaily` hay `ndaily` kia kìa",
+      content:
+        "<@123>, bạn đã nhận được không gì cả eheheeh\nchơi `odaily` hay `ndaily` kia kìa",
       allowedMentions: { repliedUser: false },
     });
     expect(replies[1]).toEqual({

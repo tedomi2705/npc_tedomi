@@ -1,4 +1,9 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { createLogger, type Logger } from "./logger.ts";
 
@@ -21,7 +26,10 @@ export class HealthServer {
   constructor(options: HealthServerOptions) {
     this.host = options.host ?? "0.0.0.0";
     this.port = options.port ?? 8080;
-    this.readTimeoutMs = Math.max(1, Math.round((options.readTimeoutSeconds ?? 2.0) * 1000));
+    this.readTimeoutMs = Math.max(
+      1,
+      Math.round((options.readTimeoutSeconds ?? 2.0) * 1000),
+    );
     this.isHealthy = options.isHealthy;
     this.logger = options.logger ?? createLogger("npc.health");
   }

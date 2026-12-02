@@ -4,7 +4,11 @@ import { CommandRouter } from "./commands/router.ts";
 import { type BotConfig, loadConfig } from "./config.ts";
 import { HealthServer, HealthWatchdog } from "./health.ts";
 import { createLogger, type Logger } from "./logger.ts";
-import { AlarmManager, AlarmStore, createAlarmCommand } from "./modules/alarm/index.ts";
+import {
+  AlarmManager,
+  AlarmStore,
+  createAlarmCommand,
+} from "./modules/alarm/index.ts";
 import { createGeneralCommands } from "./modules/general/index.ts";
 import {
   createVoiceCommands,
@@ -28,7 +32,10 @@ export class NPCBot {
   private closed = false;
   private closingPromise: Promise<void> | null = null;
 
-  constructor(config: BotConfig = loadConfig(), logger = createLogger("npc", config.logLevel)) {
+  constructor(
+    config: BotConfig = loadConfig(),
+    logger = createLogger("npc", config.logLevel),
+  ) {
     this.config = config;
     this.logger = logger;
     this.client = new Client({

@@ -1,8 +1,17 @@
 import { EmbedBuilder } from "discord.js";
 import type { CommandRouter } from "./router.ts";
-import type { CommandCategory, CommandContext, CommandDefinition } from "./types.ts";
+import type {
+  CommandCategory,
+  CommandContext,
+  CommandDefinition,
+} from "./types.ts";
 
-const CATEGORY_ORDER: readonly CommandCategory[] = ["Alarm", "General", "Voice", "Help"];
+const CATEGORY_ORDER: readonly CommandCategory[] = [
+  "Alarm",
+  "General",
+  "Voice",
+  "Help",
+];
 
 function formatCommandDetails(cmd: CommandDefinition): string {
   const lines = [
@@ -15,18 +24,23 @@ function formatCommandDetails(cmd: CommandDefinition): string {
   if (cmd.subcommands && cmd.subcommands.length > 0) {
     lines.push(
       "**Lệnh con:**",
-      ...cmd.subcommands.map((sub) => `- \`${sub.usage}\` — ${sub.description}`),
+      ...cmd.subcommands.map(
+        (sub) => `- \`${sub.usage}\` — ${sub.description}`,
+      ),
     );
   }
   return lines.join("\n");
 }
 
-export function createHelpCommand(getRouter: () => CommandRouter): CommandDefinition {
+export function createHelpCommand(
+  getRouter: () => CommandRouter,
+): CommandDefinition {
   return {
     name: "help",
     qualifiedName: "help",
     category: "Help",
-    description: "Hiển thị danh sách lệnh hoặc hướng dẫn chi tiết cho một lệnh.",
+    description:
+      "Hiển thị danh sách lệnh hoặc hướng dẫn chi tiết cho một lệnh.",
     usage: "thelp [tên lệnh]",
     async execute(ctx: CommandContext): Promise<void> {
       const router = getRouter();

@@ -10,7 +10,11 @@ import {
   serializeAlarmRecord,
 } from "../src/modules/alarm/index.ts";
 import type { RedisLike } from "../src/utils/redis.ts";
-import { MAX_TIMEOUT_MS, type TimerClock, type TimerHandle } from "../src/utils/timer.ts";
+import {
+  MAX_TIMEOUT_MS,
+  type TimerClock,
+  type TimerHandle,
+} from "../src/utils/timer.ts";
 
 class FakeAlarmRedis implements RedisLike {
   data = new Map<string, string>();
@@ -107,7 +111,10 @@ class FakeTimerClock implements TimerClock {
   }
 }
 
-function makeAlarmTestContext(initial: Record<string, string> = {}, clock?: TimerClock) {
+function makeAlarmTestContext(
+  initial: Record<string, string> = {},
+  clock?: TimerClock,
+) {
   const fakeRedis = new FakeAlarmRedis(initial);
   const store = new AlarmStore({ redisClient: fakeRedis, key: "test:alarms" });
   const cache = new Map<string, unknown>();

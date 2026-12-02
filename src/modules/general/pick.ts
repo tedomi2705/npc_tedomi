@@ -1,6 +1,17 @@
-import { type CommandContext, type CommandDefinition, MissingRequiredArgumentError } from "../../commands/types.ts";
+import {
+  type CommandContext,
+  type CommandDefinition,
+  MissingRequiredArgumentError,
+} from "../../commands/types.ts";
 
-const PICK_ALIAS_ROOTS = ["pick", "wahlen", "waehlen", "wybierz", "choisir", "elegir"] as const;
+const PICK_ALIAS_ROOTS = [
+  "pick",
+  "wahlen",
+  "waehlen",
+  "wybierz",
+  "choisir",
+  "elegir",
+] as const;
 
 export const PICK_ALIASES: readonly string[] = [
   ...PICK_ALIAS_ROOTS.map((root) => `${root}:`),
@@ -15,7 +26,8 @@ export function createPickCommand(
     qualifiedName: "pick",
     aliases: PICK_ALIASES,
     category: "General",
-    description: "Chọn ngẫu nhiên một lựa chọn từ danh sách phân tách bằng dấu phẩy.",
+    description:
+      "Chọn ngẫu nhiên một lựa chọn từ danh sách phân tách bằng dấu phẩy.",
     usage: "tpick <lựa chọn 1>, <lựa chọn 2>, ...",
     async execute(ctx: CommandContext): Promise<void> {
       if (!ctx.rawArgs) {
@@ -28,7 +40,9 @@ export function createPickCommand(
         .filter((choice) => choice.length > 0);
 
       if (options.length === 0) {
-        await ctx.reply("Vui lòng cung cấp ít nhất một lựa chọn, phân tách bằng dấu phẩy.");
+        await ctx.reply(
+          "Vui lòng cung cấp ít nhất một lựa chọn, phân tách bằng dấu phẩy.",
+        );
         return;
       }
 

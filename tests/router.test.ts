@@ -15,7 +15,10 @@ function makeMessage(
   const replies: unknown[] = [];
   const msg: RoutableMessage = {
     content,
-    author: { id: "123", bot: options.bot ?? false } as RoutableMessage["author"],
+    author: {
+      id: "123",
+      bot: options.bot ?? false,
+    } as RoutableMessage["author"],
     channel: { id: "456" } as RoutableMessage["channel"],
     guild: null,
     guildId: options.inGuild ? "789" : null,
@@ -112,13 +115,21 @@ describe("CommandRouter", () => {
     executed.length = 0;
 
     expect(await router.handleMessage(makeMessage("hello").msg)).toBe(false);
-    expect(await router.handleMessage(makeMessage("tping", { bot: true }).msg)).toBe(false);
+    expect(
+      await router.handleMessage(makeMessage("tping", { bot: true }).msg),
+    ).toBe(false);
     expect(await router.handleMessage(makeMessage("tunknown").msg)).toBe(false);
 
-    expect(await router.handleMessage(makeMessage("T   PiNg  arg1").msg)).toBe(true);
+    expect(await router.handleMessage(makeMessage("T   PiNg  arg1").msg)).toBe(
+      true,
+    );
     expect(await router.handleMessage(makeMessage("t P hello").msg)).toBe(true);
-    expect(await router.handleMessage(makeMessage("tALARM LiSt extra").msg)).toBe(true);
-    expect(await router.handleMessage(makeMessage("talarm 3m drink").msg)).toBe(true);
+    expect(
+      await router.handleMessage(makeMessage("tALARM LiSt extra").msg),
+    ).toBe(true);
+    expect(await router.handleMessage(makeMessage("talarm 3m drink").msg)).toBe(
+      true,
+    );
 
     expect(executed).toEqual([
       { name: "ping", rawArgs: "arg1" },
@@ -161,12 +172,20 @@ describe("CommandRouter", () => {
   test("thelp renders category overview and specific command help", async () => {
     const overview = makeMessage("thelp");
     await router.handleMessage(overview.msg);
-    const overviewPayload = overview.replies[0] as { embeds: Array<{ toJSON(): { title?: string } }> };
-    expect(overviewPayload.embeds[0].toJSON().title).toContain("Danh sách lệnh");
+    const overviewPayload = overview.replies[0] as {
+      embeds: Array<{ toJSON(): { title?: string } }>;
+    };
+    expect(overviewPayload.embeds[0].toJSON().title).toContain(
+      "Danh sách lệnh",
+    );
 
     const specific = makeMessage("thelp alarm list");
     await router.handleMessage(specific.msg);
-    const specificPayload = specific.replies[0] as { embeds: Array<{ toJSON(): { title?: string } }> };
-    expect(specificPayload.embeds[0].toJSON().title).toBe("Hướng dẫn: talarm list");
+    const specificPayload = specific.replies[0] as {
+      embeds: Array<{ toJSON(): { title?: string } }>;
+    };
+    expect(specificPayload.embeds[0].toJSON().title).toBe(
+      "Hướng dẫn: talarm list",
+    );
   });
 });

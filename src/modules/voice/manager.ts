@@ -2,7 +2,12 @@ import type { DiscordGatewayAdapterCreator } from "@discordjs/voice";
 import { ActivityType, ChannelType } from "discord.js";
 import { createLogger, type Logger } from "../../logger.ts";
 import { AsyncLock } from "../../utils/lock.ts";
-import { AbortError, defaultClock, delay, type TimerClock } from "../../utils/timer.ts";
+import {
+  AbortError,
+  defaultClock,
+  delay,
+  type TimerClock,
+} from "../../utils/timer.ts";
 import {
   discordVoiceTransport,
   type VoiceConnectionLike,
@@ -59,13 +64,16 @@ export interface VoiceBotClient {
   isReady(): boolean;
 }
 
-export function isVoiceTargetChannel(channel: unknown): channel is VoiceTargetChannelLike {
+export function isVoiceTargetChannel(
+  channel: unknown,
+): channel is VoiceTargetChannelLike {
   if (typeof channel !== "object" || channel === null) {
     return false;
   }
   const ch = channel as { type?: unknown; id?: unknown; guild?: unknown };
   return (
-    (ch.type === ChannelType.GuildVoice || ch.type === ChannelType.GuildStageVoice) &&
+    (ch.type === ChannelType.GuildVoice ||
+      ch.type === ChannelType.GuildStageVoice) &&
     typeof ch.id === "string" &&
     typeof ch.guild === "object" &&
     ch.guild !== null
@@ -80,7 +88,10 @@ function isPermanentDiscordError(error: unknown): boolean {
   if (err.status === 404 || err.status === 403) {
     return true;
   }
-  if (typeof err.code === "number" && PERMANENT_DISCORD_ERROR_CODES.has(err.code)) {
+  if (
+    typeof err.code === "number" &&
+    PERMANENT_DISCORD_ERROR_CODES.has(err.code)
+  ) {
     return true;
   }
   return false;
@@ -131,8 +142,10 @@ export class VoiceManager {
     this.reconcileSeconds =
       options.reconcileSeconds ??
       Number.parseInt(process.env.VOICE_RECONCILE_SECONDS ?? "120", 10);
-    this.connectTimeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
-    this.recoveryTimeoutMs = options.recoveryTimeoutMs ?? DEFAULT_RECOVERY_TIMEOUT_MS;
+    this.connectTimeoutMs =
+      options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
+    this.recoveryTimeoutMs =
+      options.recoveryTimeoutMs ?? DEFAULT_RECOVERY_TIMEOUT_MS;
     this.isClosedFn = options.isClosed ?? (() => this.unloaded);
   }
 
@@ -178,7 +191,10 @@ export class VoiceManager {
           conn.destroy();
         }
       } catch (error) {
-        this.logger.error("Error destroying voice connection during unload", error);
+        this.logger.error(
+          "Error destroying voice connection during unload",
+          error,
+        );
       }
     }
 
@@ -206,7 +222,11 @@ export class VoiceManager {
 
     void (async () => {
       try {
-        await delay(this.reconnectGraceSeconds * 1000, controller.signal, this.clock);
+        await delay(
+          this.reconnectGraceSeconds * 1000,
+          controller.signal,
+          this.clock,
+        );
         if (
           this.isClosed() ||
           this.leavingGuilds.has(guildId) ||
@@ -226,7 +246,10 @@ export class VoiceManager {
         await this.connectChannel(channelId, { restartStale: true });
       } catch (error) {
         if (!(error instanceof AbortError)) {
-          this.logger.error(`Delayed voice reconnect failed for guild ${guildId}`, error);
+          this.logger.error(
+            `Delayed voice reconnect failed for guild ${guildId}`,
+            error,
+          );
         }
       } finally {
         if (this.reconnectTasks.get(guildId) === controller) {
@@ -237,7 +260,11 @@ export class VoiceManager {
   }
 
   private ensureReconcileLoop(): void {
-    if (this.voiceChannels.size === 0 || this.reconcileAbort !== null || this.isClosed()) {
+    if (
+      this.voiceChannels.size === 0 ||
+      this.reconcileAbort !== null ||
+      this.isClosed()
+    ) {
       return;
     }
     const controller = new AbortController();
@@ -283,12 +310,17 @@ export class VoiceManager {
   async reconcileOnce(): Promise<void> {
     let removedAny = false;
 
-    for (const [guildId, channelId] of Array.from(this.voiceChannels.entries())) {
+    for (const [guildId, channelId] of Array.from(
+      this.voiceChannels.entries(),
+    )) {
       if (this.leavingGuilds.has(guildId)) {
         continue;
       }
 
-      const { channel, permanentlyMissing } = await this.resolveVoiceChannel(guildId, channelId);
+      const { channel, permanentlyMissing } = await this.resolveVoiceChannel(
+        guildId,
+        channelId,
+      );
       if (!channel) {
         if (permanentlyMissing) {
           this.logger.warn(
@@ -322,7 +354,10 @@ export class VoiceManager {
   async resolveVoiceChannel(
     guildId: string,
     channelId: string,
-  ): Promise<{ channel: VoiceTargetChannelLike | null; permanentlyMissing: boolean }> {
+  ): Promise<{
+    channel: VoiceTargetChannelLike | null;
+    permanentlyMissing: boolean;
+  }> {
     const guild = this.client.guilds.cache.get(guildId);
     if (!guild || guild.available === false) {
       return { channel: null, permanentlyMissing: false };
@@ -356,7 +391,10 @@ export class VoiceManager {
     return { channel: null, permanentlyMissing: true };
   }
 
-  private attachConnectionListeners(guildId: string, conn: VoiceConnectionLike): void {
+  private attachConnectionListeners(
+    guildId: string,
+    conn: VoiceConnectionLike,
+  ): void {
     if (this.attachedConnections.has(conn)) {
       return;
     }
@@ -371,7 +409,10 @@ export class VoiceManager {
     });
   }
 
-  async handleConnectionDisconnected(guildId: string, conn: VoiceConnectionLike): Promise<void> {
+  async handleConnectionDisconnected(
+    guildId: string,
+    conn: VoiceConnectionLike,
+  ): Promise<void> {
     if (this.leavingGuilds.has(guildId) || this.isClosed()) {
       if (conn.state.status !== VoiceConnectionStatus.Destroyed) {
         try {
@@ -384,10 +425,18 @@ export class VoiceManager {
     }
 
     const signallingPromise = this.transport
-      .entersState(conn, VoiceConnectionStatus.Signalling, this.recoveryTimeoutMs)
+      .entersState(
+        conn,
+        VoiceConnectionStatus.Signalling,
+        this.recoveryTimeoutMs,
+      )
       .then(() => true);
     const connectingPromise = this.transport
-      .entersState(conn, VoiceConnectionStatus.Connecting, this.recoveryTimeoutMs)
+      .entersState(
+        conn,
+        VoiceConnectionStatus.Connecting,
+        this.recoveryTimeoutMs,
+      )
       .then(() => true);
 
     // Prevent unhandled rejection from the losing branch of Promise.race.
@@ -396,7 +445,9 @@ export class VoiceManager {
 
     try {
       await Promise.race([signallingPromise, connectingPromise]);
-      this.logger.info(`Voice connection in guild ${guildId} is recovering in-place.`);
+      this.logger.info(
+        `Voice connection in guild ${guildId} is recovering in-place.`,
+      );
     } catch {
       if (conn.state.status !== VoiceConnectionStatus.Destroyed) {
         try {
@@ -406,7 +457,11 @@ export class VoiceManager {
         }
       }
       const targetChannelId = this.voiceChannels.get(guildId);
-      if (targetChannelId && !this.leavingGuilds.has(guildId) && !this.isClosed()) {
+      if (
+        targetChannelId &&
+        !this.leavingGuilds.has(guildId) &&
+        !this.isClosed()
+      ) {
         this.logger.info(
           `Voice connection disconnected in guild ${guildId}; scheduling fallback reconnect in ${this.reconnectGraceSeconds}s.`,
         );
@@ -428,7 +483,9 @@ export class VoiceManager {
           this.cancelReconnect(guildId);
           return existing;
         }
-        this.logger.info(`Moving voice connection in guild ${guildId} to channel ${channel.id}`);
+        this.logger.info(
+          `Moving voice connection in guild ${guildId} to channel ${channel.id}`,
+        );
         const moved = this.transport.joinVoiceChannel({
           channelId: channel.id,
           guildId,
@@ -437,7 +494,11 @@ export class VoiceManager {
           selfMute: false,
         });
         this.attachConnectionListeners(guildId, moved);
-        await this.transport.entersState(moved, VoiceConnectionStatus.Ready, this.connectTimeoutMs);
+        await this.transport.entersState(
+          moved,
+          VoiceConnectionStatus.Ready,
+          this.connectTimeoutMs,
+        );
         this.cancelReconnect(guildId);
         return moved;
       }
@@ -458,12 +519,17 @@ export class VoiceManager {
         try {
           existing.destroy();
         } catch (error) {
-          this.logger.error(`Error destroying stale voice connection for guild ${guildId}`, error);
+          this.logger.error(
+            `Error destroying stale voice connection for guild ${guildId}`,
+            error,
+          );
         }
       }
     }
 
-    this.logger.info(`Connecting to voice channel: ${channel.name} (${channel.id})`);
+    this.logger.info(
+      `Connecting to voice channel: ${channel.name} (${channel.id})`,
+    );
     const conn = this.transport.joinVoiceChannel({
       channelId: channel.id,
       guildId,
@@ -474,7 +540,11 @@ export class VoiceManager {
     this.attachConnectionListeners(guildId, conn);
 
     try {
-      await this.transport.entersState(conn, VoiceConnectionStatus.Ready, this.connectTimeoutMs);
+      await this.transport.entersState(
+        conn,
+        VoiceConnectionStatus.Ready,
+        this.connectTimeoutMs,
+      );
     } catch (error) {
       if (conn.state.status !== VoiceConnectionStatus.Destroyed) {
         try {
@@ -532,7 +602,9 @@ export class VoiceManager {
     const left = await this.getLock(guildId).runExclusive(async () => {
       const rawConn = this.transport.getVoiceConnection(guildId);
       const conn =
-        rawConn && rawConn.state.status !== VoiceConnectionStatus.Destroyed ? rawConn : undefined;
+        rawConn && rawConn.state.status !== VoiceConnectionStatus.Destroyed
+          ? rawConn
+          : undefined;
       const wasTracked = this.voiceChannels.has(guildId);
       if (!wasTracked && !conn) {
         return false;
@@ -571,10 +643,15 @@ export class VoiceManager {
       return;
     }
     const activityName = `Đang ảo discord tại ${this.voiceChannels.size} room(s)`;
-    this.client.user.setActivity(activityName, { type: ActivityType.Listening });
+    this.client.user.setActivity(activityName, {
+      type: ActivityType.Listening,
+    });
   }
 
-  onVoiceStateUpdate(_oldState: VoiceStateLike, newState: VoiceStateLike): void {
+  onVoiceStateUpdate(
+    _oldState: VoiceStateLike,
+    newState: VoiceStateLike,
+  ): void {
     const botUserId = this.client.user?.id;
     if (!botUserId || newState.id !== botUserId) {
       return;
@@ -583,7 +660,9 @@ export class VoiceManager {
     const guildId = newState.guild.id;
     if (newState.channelId === null) {
       if (this.leavingGuilds.has(guildId) || !this.voiceChannels.has(guildId)) {
-        this.logger.info(`Bot intentionally left voice in guild ${guildId}, no reconnect.`);
+        this.logger.info(
+          `Bot intentionally left voice in guild ${guildId}, no reconnect.`,
+        );
         return;
       }
       const channelId = this.voiceChannels.get(guildId);
