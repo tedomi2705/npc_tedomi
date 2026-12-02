@@ -1,12 +1,30 @@
 # NPC Bot
 
-Run the bot using UV from the project root:
+Discord utility and persistent voice bot built with **Bun**, **TypeScript**, **discord.js**, and **@discordjs/voice** (with `@snazzah/davey` DAVE E2EE support).
+
+## Development
+
+Install dependencies and run locally using `bun` (or via `mise exec -- bun ...`):
 
 ```bash
-uv run main.py
+bun install
+bun run dev
 ```
 
-The Dockerfile uses `uv` in the build stage and runs `python main.py` directly in the slim runtime image.
+Run in production mode:
+
+```bash
+bun start
+```
+
+Typecheck and run unit tests:
+
+```bash
+bun run typecheck
+bun test
+```
+
+## Configuration
 
 Configure these environment variables in `.env`:
 

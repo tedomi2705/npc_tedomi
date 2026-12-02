@@ -1,17 +1,14 @@
-# Python-generated files
-__pycache__/
-*.py[oc]
-build/
+# Dependencies & build output
+node_modules/
 dist/
-wheels/
-*.egg-info
-
-# Virtual environments
-.venv
+coverage/
 
 # Environment variables
 .env
 
-# Logs and databases
+# Logs and local data
 *.log
 data/
+
+# Leftover local python venv if present
+.venv/
