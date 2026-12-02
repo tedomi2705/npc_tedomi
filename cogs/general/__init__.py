@@ -31,11 +31,16 @@ class General(
         self.alarm_tasks = {}
         self.alarms_loaded = False
 
-        redis_url = os.getenv("REDIS_URL")
-        if not redis_url:
-            raise RuntimeError("REDIS_URL environment variable is required")
+        shared_redis = getattr(bot, "redis", None)
+        self._owns_redis = shared_redis is None
+        if shared_redis is not None:
+            self.redis = shared_redis
+        else:
+            redis_url = os.getenv("REDIS_URL")
+            if not redis_url:
+                raise RuntimeError("REDIS_URL environment variable is required")
 
-        self.redis = redis.Redis.from_url(redis_url, decode_responses=True)
+            self.redis = redis.Redis.from_url(redis_url, decode_responses=True)
 
 
 async def setup(bot):

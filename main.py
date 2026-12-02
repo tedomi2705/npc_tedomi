@@ -2,7 +2,10 @@ import asyncio
 import contextlib
 import logging
 import os
+from typing import Optional
+
 from dotenv import load_dotenv
+import redis.asyncio as redis
 
 import discord
 from discord.ext import commands
@@ -28,8 +31,16 @@ class NPCBot(commands.Bot):
         )
         self.health_server = None
         self.health_watchdog_task = None
+        self.redis: Optional[redis.Redis] = None
 
     async def setup_hook(self):
+        redis_url = os.getenv("REDIS_URL")
+        if not redis_url:
+            raise RuntimeError("REDIS_URL environment variable is required")
+
+        self.redis = redis.Redis.from_url(redis_url, decode_responses=True)
+        await self.redis.ping()
+
         await self.load_extension("cogs.general")
         await self.load_extension("cogs.voice")
         self.health_server = await asyncio.start_server(
@@ -56,7 +67,12 @@ class NPCBot(commands.Bot):
             except Exception:
                 logger.exception("Error disconnecting voice client during shutdown")
 
-        await super().close()
+        try:
+            await super().close()
+        finally:
+            if self.redis is not None:
+                await self.redis.aclose()
+                self.redis = None
 
     async def watch_health(self):
         loop = asyncio.get_running_loop()

@@ -19,6 +19,7 @@ class VoiceChannelStore:
         key: Optional[str] = None,
     ) -> None:
         self.key = key or VOICE_CHANNELS_KEY
+        self._owns_redis = redis_client is None
         if redis_client is not None:
             self.redis = redis_client
         else:
@@ -59,4 +60,5 @@ class VoiceChannelStore:
         await self.redis.hdel(self.key, str(guild_id))
 
     async def close(self) -> None:
-        await self.redis.aclose()
+        if self._owns_redis:
+            await self.redis.aclose()

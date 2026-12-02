@@ -61,7 +61,8 @@ class AlarmCommand:
         for task in self.alarm_tasks.values():
             if not task.done():
                 task.cancel()
-        asyncio.create_task(self.redis.aclose())
+        if getattr(self, "_owns_redis", True):
+            asyncio.create_task(self.redis.aclose())
 
     async def _load_alarms(self):
         try:

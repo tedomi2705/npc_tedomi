@@ -346,6 +346,7 @@ class Voice(JoinCommand, LeaveCommand, commands.Cog):
 
 
 async def setup(bot: commands.Bot) -> None:
-    cog = Voice(bot)
+    store = VoiceChannelStore(redis_client=getattr(bot, "redis", None))
+    cog = Voice(bot, store=store)
     await cog.initialize()
     await bot.add_cog(cog)
