@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 import os
 from dotenv import load_dotenv
@@ -6,11 +7,10 @@ from dotenv import load_dotenv
 import discord
 from discord.ext import commands
 
-load_dotenv()
-TOKEN = os.getenv("TOKEN")
 HEALTH_HOST = os.getenv("HEALTH_HOST", "0.0.0.0")
 HEALTH_PORT = int(os.getenv("HEALTH_PORT", "8080"))
 HEALTH_UNREADY_EXIT_SECONDS = int(os.getenv("HEALTH_UNREADY_EXIT_SECONDS", "300"))
+HEALTH_READ_TIMEOUT_SECONDS = float(os.getenv("HEALTH_READ_TIMEOUT_SECONDS", "2.0"))
 LOG_LEVEL = getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper(), logging.INFO)
 logger = logging.getLogger("discord")
 
@@ -44,6 +44,8 @@ class NPCBot(commands.Bot):
             and self.health_watchdog_task is not asyncio.current_task()
         ):
             self.health_watchdog_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self.health_watchdog_task
         if self.health_server:
             self.health_server.close()
             await self.health_server.wait_closed()
@@ -75,7 +77,9 @@ class NPCBot(commands.Bot):
 
     async def handle_healthcheck(self, reader, writer):
         try:
-            await reader.read(1024)
+            await asyncio.wait_for(
+                reader.read(1024), timeout=HEALTH_READ_TIMEOUT_SECONDS
+            )
             healthy = self.is_ready() and not self.is_closed()
             status = "200 OK" if healthy else "503 Service Unavailable"
             body = b"ok\n" if healthy else b"not ready\n"
@@ -88,18 +92,50 @@ class NPCBot(commands.Bot):
                 + body
             )
             await writer.drain()
+        except (asyncio.TimeoutError, ConnectionError, OSError):
+            pass
         finally:
             writer.close()
-            await writer.wait_closed()
+            with contextlib.suppress(ConnectionError, OSError):
+                await writer.wait_closed()
+
+    async def on_command_error(
+        self, ctx: commands.Context, error: commands.CommandError
+    ) -> None:
+        if isinstance(error, commands.CommandNotFound):
+            return
+        if isinstance(error, commands.NoPrivateMessage):
+            await ctx.reply("Lệnh này chỉ dùng được trong server.", mention_author=False)
+            return
+        if isinstance(error, commands.MissingRequiredArgument):
+            await ctx.reply(
+                f"Thiếu tham số `{error.param.name}`. Dùng `thelp {ctx.command.qualified_name}` để xem cú pháp.",
+                mention_author=False,
+            )
+            return
+        if isinstance(error, commands.ChannelNotFound):
+            await ctx.reply("Không tìm thấy kênh voice đó.", mention_author=False)
+            return
+        if isinstance(error, commands.BadArgument):
+            await ctx.reply(
+                f"Tham số không hợp lệ. Dùng `thelp {ctx.command.qualified_name}` để xem cú pháp.",
+                mention_author=False,
+            )
+            return
+        logger.exception("Unhandled error in command %s", ctx.command, exc_info=error)
 
 
-bot = NPCBot()
+def main() -> None:
+    load_dotenv()
+    token = os.getenv("TOKEN")
+    if not token:
+        raise RuntimeError("TOKEN environment variable is required")
+
+    bot = NPCBot()
+    bot.run(token, log_level=LOG_LEVEL)
 
 
 # Use uv to run this bot:
 #   uv run main.py
 if __name__ == "__main__":
-    if not TOKEN:
-        raise RuntimeError("TOKEN environment variable is required")
-
-    bot.run(TOKEN, log_level=LOG_LEVEL)
+    main()
