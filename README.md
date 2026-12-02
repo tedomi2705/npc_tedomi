@@ -6,7 +6,7 @@ Run the bot using UV from the project root:
 uv run main.py
 ```
 
-The Dockerfile is already configured to use UV as the entrypoint.
+The Dockerfile uses `uv` in the build stage and runs `python main.py` directly in the slim runtime image.
 
 Configure these environment variables in `.env`:
 

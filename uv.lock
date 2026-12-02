@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [[package]]
@@ -312,7 +312,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "discord-py", extras = ["voice"], specifier = ">=2.7.1" },
+    { name = "discord-py", extras = ["voice"], specifier = ">=2.7.1,<2.8" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
     { name = "redis", specifier = ">=7.0.0" },
 ]
