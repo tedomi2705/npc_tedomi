@@ -128,6 +128,7 @@ class ResumableVoiceConnectionState(VoiceConnectionState):
                 await original_hook(ws, msg)
 
         new_ws: Optional[DiscordVoiceWebSocket] = None
+        self.state = ConnectionFlowState.websocket_connected
         try:
             new_ws = await asyncio.wait_for(
                 DiscordVoiceWebSocket.from_connection_state(
@@ -138,8 +139,6 @@ class ResumableVoiceConnectionState(VoiceConnectionState):
                 ),
                 timeout=self.resume_timeout,
             )
-            self.ws = new_ws
-            self.state = ConnectionFlowState.websocket_connected
 
             async def _wait_for_resumed() -> None:
                 while not resumed_event.is_set():
@@ -176,6 +175,7 @@ class ResumableVoiceConnectionState(VoiceConnectionState):
         elif "_hook" in new_ws.__dict__:
             del new_ws.__dict__["_hook"]
 
+        self.ws = new_ws
         self.state = ConnectionFlowState.connected
         _log.info(
             "Resumed voice WebSocket in guild %s without leaving channel (trigger=%s, seq_ack=%s)",
@@ -223,6 +223,88 @@ class ResumableVoiceConnectionState(VoiceConnectionState):
 
         return False, None
 
+    async def _disconnect_if_needed(self) -> None:
+        if self.state is not ConnectionFlowState.disconnected:
+            await self.disconnect()
+
+    async def _handle_forced_disconnect(self, close_code: int) -> bool:
+        if self._externally_disconnected or self._disconnected.is_set():
+            _log.info(
+                "Disconnected from voice by discord, close code %d.",
+                close_code,
+            )
+            await self._disconnect_if_needed()
+            return False
+
+        _log.info(
+            "Disconnected from voice by force (code %d)... potentially reconnecting.",
+            close_code,
+        )
+        if await self._potential_reconnect():
+            return True
+
+        _log.info(
+            "Reconnect was unsuccessful, disconnecting from voice normally..."
+        )
+        await self._disconnect_if_needed()
+        return False
+
+    async def _run_full_reconnect_loop(
+        self,
+        reconnect: bool,
+        backoff: ExponentialBackoff,
+        close_code: Optional[int],
+    ) -> bool:
+        while (
+            not self._externally_disconnected
+            and not self.voice_client.client.is_closed()
+        ):
+            retry = backoff.delay()
+            _log.warning(
+                "Voice connection in guild %s could not resume (code=%s); full reconnect in %.2fs.",
+                getattr(self.guild, "id", None),
+                close_code,
+                retry,
+            )
+            try:
+                await asyncio.sleep(retry)
+            except asyncio.CancelledError:
+                return False
+
+            if (
+                self._externally_disconnected
+                or self.voice_client.client.is_closed()
+            ):
+                return False
+
+            await self.disconnect(cleanup=False)
+
+            try:
+                await self._connect(
+                    reconnect=reconnect,
+                    timeout=self.timeout,
+                    self_deaf=(self.self_voice_state or self).self_deaf,
+                    self_mute=(self.self_voice_state or self).self_mute,
+                    resume=False,
+                )
+            except asyncio.CancelledError:
+                return False
+            except (
+                asyncio.TimeoutError,
+                ConnectionClosed,
+                aiohttp.ClientError,
+                OSError,
+            ) as reconnect_exc:
+                _log.warning(
+                    "Full voice reconnect failed in guild %s (%s); retrying...",
+                    getattr(self.guild, "id", None),
+                    reconnect_exc,
+                )
+                continue
+            else:
+                return True
+        return False
+
     async def _poll_voice_ws(self, reconnect: bool) -> None:
         backoff = ExponentialBackoff()
         while True:
@@ -249,36 +331,16 @@ class ResumableVoiceConnectionState(VoiceConnectionState):
                     return
 
                 if close_code in (4014, 4022):
-                    if self._externally_disconnected or self._disconnected.is_set():
-                        _log.info(
-                            "Disconnected from voice by discord, close code %d.",
-                            close_code,
-                        )
-                        if self.state is not ConnectionFlowState.disconnected:
-                            await self.disconnect()
-                        return
-
-                    _log.info(
-                        "Disconnected from voice by force (code %d)... potentially reconnecting.",
-                        close_code,
-                    )
-                    if await self._potential_reconnect():
+                    if await self._handle_forced_disconnect(close_code):
                         backoff = ExponentialBackoff()
                         continue
-
-                    _log.info(
-                        "Reconnect was unsuccessful, disconnecting from voice normally..."
-                    )
-                    if self.state is not ConnectionFlowState.disconnected:
-                        await self.disconnect()
                     return
 
                 if close_code == 4021:
                     _log.warning(
                         "We are being ratelimited while trying to connect to voice. Disconnecting..."
                     )
-                    if self.state is not ConnectionFlowState.disconnected:
-                        await self.disconnect()
+                    await self._disconnect_if_needed()
                     return
 
                 if not reconnect:
@@ -300,73 +362,19 @@ class ResumableVoiceConnectionState(VoiceConnectionState):
                             "Voice resume ratelimited (4021) in guild %s. Disconnecting...",
                             getattr(self.guild, "id", None),
                         )
-                        if self.state is not ConnectionFlowState.disconnected:
-                            await self.disconnect()
+                        await self._disconnect_if_needed()
                         return
 
                     if fatal_code in (4014, 4022):
-                        if self._externally_disconnected or self._disconnected.is_set():
-                            if self.state is not ConnectionFlowState.disconnected:
-                                await self.disconnect()
-                            return
-                        if await self._potential_reconnect():
+                        if await self._handle_forced_disconnect(fatal_code):
                             backoff = ExponentialBackoff()
                             continue
-                        if self.state is not ConnectionFlowState.disconnected:
-                            await self.disconnect()
                         return
 
-                while (
-                    not self._externally_disconnected
-                    and not self.voice_client.client.is_closed()
-                ):
-                    retry = backoff.delay()
-                    _log.warning(
-                        "Voice connection in guild %s could not resume (code=%s); full reconnect in %.2fs.",
-                        getattr(self.guild, "id", None),
-                        close_code,
-                        retry,
-                    )
-                    try:
-                        await asyncio.sleep(retry)
-                    except asyncio.CancelledError:
-                        return
-
-                    if (
-                        self._externally_disconnected
-                        or self.voice_client.client.is_closed()
-                    ):
-                        return
-
-                    await self.disconnect(cleanup=False)
-
-                    try:
-                        await self._connect(
-                            reconnect=reconnect,
-                            timeout=self.timeout,
-                            self_deaf=(self.self_voice_state or self).self_deaf,
-                            self_mute=(self.self_voice_state or self).self_mute,
-                            resume=False,
-                        )
-                    except asyncio.CancelledError:
-                        return
-                    except (
-                        asyncio.TimeoutError,
-                        ConnectionClosed,
-                        aiohttp.ClientError,
-                        OSError,
-                    ) as reconnect_exc:
-                        _log.warning(
-                            "Full voice reconnect failed in guild %s (%s); retrying...",
-                            getattr(self.guild, "id", None),
-                            reconnect_exc,
-                        )
-                        continue
-                    else:
-                        backoff = ExponentialBackoff()
-                        break
-                else:
-                    return
+                if await self._run_full_reconnect_loop(reconnect, backoff, close_code):
+                    backoff = ExponentialBackoff()
+                    continue
+                return
 
 
 class ResumableVoiceClient(discord.VoiceClient):

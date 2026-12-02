@@ -7,7 +7,7 @@ import discord
 from discord.ext import commands
 
 from .client import ResumableVoiceClient
-from .join import JoinCommand
+from .join import JoinCommand, VoiceTargetChannel
 from .leave import LeaveCommand
 from .store import VoiceChannelStore
 
@@ -15,8 +15,6 @@ logger = logging.getLogger("discord.tedomi.voice")
 
 VOICE_RECONNECT_GRACE_SECONDS = int(os.getenv("VOICE_RECONNECT_GRACE_SECONDS", "15"))
 VOICE_RECONCILE_SECONDS = int(os.getenv("VOICE_RECONCILE_SECONDS", "120"))
-
-VoiceTargetChannel = Union[discord.VoiceChannel, discord.StageChannel]
 
 
 class Voice(JoinCommand, LeaveCommand, commands.Cog):
@@ -120,69 +118,82 @@ class Voice(JoinCommand, LeaveCommand, commands.Cog):
             return fetched, False
         return None, True
 
-    async def connect_channel(
+    async def _connect_channel_locked(
         self,
-        channel_id: int,
+        channel: VoiceTargetChannel,
         *,
         restart_stale: bool = False,
-    ) -> Optional[discord.VoiceClient]:
-        channel = self.bot.get_channel(channel_id)
-        if not isinstance(channel, (discord.VoiceChannel, discord.StageChannel)):
-            logger.warning("Invalid voice channel %s", channel_id)
-            return None
-
+    ) -> discord.VoiceClient:
         guild_id = channel.guild.id
-        async with self._get_lock(guild_id):
-            vc = self._get_voice_client(guild_id)
-            if vc is not None:
-                current_channel = getattr(vc, "channel", None)
-                if vc.is_connected():
-                    if current_channel is not None and current_channel.id == channel_id:
-                        self._cancel_reconnect(guild_id)
-                        return vc
-
-                    logger.info(
-                        "Moving voice connection in guild %s to channel %s",
-                        guild_id,
-                        channel.id,
-                    )
-                    await vc.move_to(channel)
+        vc = self._get_voice_client(guild_id)
+        if vc is not None:
+            current_channel = getattr(vc, "channel", None)
+            if vc.is_connected():
+                if current_channel is not None and current_channel.id == channel.id:
                     self._cancel_reconnect(guild_id)
                     return vc
 
-                if not restart_stale and getattr(vc, "is_recovering", False):
-                    logger.info(
-                        "Voice client for guild %s is recovering in-place; waiting before forcing a new handshake.",
-                        guild_id,
-                    )
-                    self._schedule_reconnect(guild_id, channel_id)
-                    return vc
+                logger.info(
+                    "Moving voice connection in guild %s to channel %s",
+                    guild_id,
+                    channel.id,
+                )
+                await vc.move_to(channel)
+                self._cancel_reconnect(guild_id)
+                return vc
 
-                try:
-                    await vc.disconnect(force=True)
-                except Exception:
-                    logger.exception(
-                        "Error disconnecting stale voice client for guild %s",
-                        guild_id,
-                    )
+            if not restart_stale and getattr(vc, "is_recovering", False):
+                logger.info(
+                    "Voice client for guild %s is recovering in-place; waiting before forcing a new handshake.",
+                    guild_id,
+                )
+                self._schedule_reconnect(guild_id, channel.id)
+                return vc
 
-            logger.info("Connecting to voice channel: %s (%s)", channel.name, channel.id)
-            vc = await channel.connect(reconnect=True, cls=ResumableVoiceClient)
-            self._cancel_reconnect(guild_id)
-            return vc
+            try:
+                await vc.disconnect(force=True)
+            except Exception:
+                logger.exception(
+                    "Error disconnecting stale voice client for guild %s",
+                    guild_id,
+                )
+
+        logger.info("Connecting to voice channel: %s (%s)", channel.name, channel.id)
+        vc = await channel.connect(reconnect=True, cls=ResumableVoiceClient)
+        self._cancel_reconnect(guild_id)
+        return vc
+
+    async def connect_channel(
+        self,
+        channel_or_id: Union[int, VoiceTargetChannel],
+        *,
+        restart_stale: bool = False,
+    ) -> Optional[discord.VoiceClient]:
+        if isinstance(channel_or_id, (discord.VoiceChannel, discord.StageChannel)):
+            channel = channel_or_id
+        else:
+            resolved = self.bot.get_channel(channel_or_id)
+            if not isinstance(resolved, (discord.VoiceChannel, discord.StageChannel)):
+                logger.warning("Invalid voice channel %s", channel_or_id)
+                return None
+            channel = resolved
+
+        async with self._get_lock(channel.guild.id):
+            return await self._connect_channel_locked(
+                channel, restart_stale=restart_stale
+            )
 
     async def join_channel(
         self,
         guild_id: int,
         channel: VoiceTargetChannel,
     ) -> discord.VoiceClient:
-        vc = await self.connect_channel(channel.id)
-        if vc is None:
-            raise RuntimeError(f"Could not connect to voice channel {channel.id}")
+        async with self._get_lock(guild_id):
+            vc = await self._connect_channel_locked(channel)
+            self.voice_channels[guild_id] = channel.id
+            await self.store.set_channel(guild_id, channel.id)
+            self._cancel_reconnect(guild_id)
 
-        self.voice_channels[guild_id] = channel.id
-        await self.store.set_channel(guild_id, channel.id)
-        self._cancel_reconnect(guild_id)
         self._ensure_reconcile_loop()
         await self.update_presence()
         return vc
@@ -261,7 +272,7 @@ class Voice(JoinCommand, LeaveCommand, commands.Cog):
                     vc = self._get_voice_client(guild_id)
                     if vc is None or not vc.is_connected():
                         try:
-                            await self.connect_channel(channel_id)
+                            await self.connect_channel(channel)
                         except Exception:
                             logger.exception(
                                 "Failed reconciling voice connection for guild %s (channel %s)",

@@ -296,6 +296,24 @@ class ResumableVoiceConnectionStateTests(unittest.IsolatedAsyncioTestCase):
         await state.voice_state_update({"channel_id": "888", "session_id": "def"})
         self.assertFalse(state._externally_disconnected)
 
+    async def test_poll_voice_ws_disconnects_on_4021_ratelimit(self):
+        state = self._build_state()
+        state.ws = make_fake_ws(events=[make_connection_closed(4021)])
+        state.disconnect = AsyncMock()
+
+        await state._poll_voice_ws(reconnect=True)
+        state.disconnect.assert_awaited_once()
+
+    async def test_poll_voice_ws_handles_4014_forced_disconnect(self):
+        state = self._build_state()
+        state.ws = make_fake_ws(events=[make_connection_closed(4014)])
+        state.disconnect = AsyncMock()
+        state._potential_reconnect = AsyncMock(return_value=False)
+
+        await state._poll_voice_ws(reconnect=True)
+        state._potential_reconnect.assert_awaited_once()
+        state.disconnect.assert_awaited_once()
+
 
 class FakeRedis:
     def __init__(self, initial=None):
@@ -459,6 +477,61 @@ class VoiceCogTests(unittest.IsolatedAsyncioTestCase):
         store = VoiceChannelStore(redis_client=fake_redis, key="test:voice")
         loaded = await store.load_all()
         self.assertEqual(loaded, {123: 456})
+
+    async def test_connect_channel_accepts_resolved_channel_not_in_cache(self):
+        bot, _, cog = self._make_cog()
+        await cog.initialize()
+
+        guild = MagicMock()
+        guild.id = 100
+        guild.voice_client = None
+
+        channel = MagicMock(spec=discord.VoiceChannel)
+        channel.id = 200
+        channel.name = "FetchedChannel"
+        channel.guild = guild
+
+        mock_vc = MagicMock()
+        channel.connect = AsyncMock(return_value=mock_vc)
+
+        vc = await cog.connect_channel(channel)
+        self.assertIs(vc, mock_vc)
+        channel.connect.assert_awaited_once_with(
+            reconnect=True, cls=ResumableVoiceClient
+        )
+        await cog.cog_unload()
+
+    async def test_join_channel_holds_guild_lock_during_store_update(self):
+        bot, fake_redis, cog = self._make_cog()
+        await cog.initialize()
+
+        guild = MagicMock()
+        guild.id = 100
+        guild.voice_client = None
+
+        channel = MagicMock(spec=discord.VoiceChannel)
+        channel.id = 200
+        channel.name = "General"
+        channel.guild = guild
+
+        mock_vc = MagicMock()
+        channel.connect = AsyncMock(return_value=mock_vc)
+
+        lock_held_during_set = False
+        original_set_channel = cog.store.set_channel
+
+        async def wrapped_set_channel(guild_id: int, channel_id: int) -> None:
+            nonlocal lock_held_during_set
+            lock_held_during_set = cog._get_lock(guild_id).locked()
+            await original_set_channel(guild_id, channel_id)
+
+        cog.store.set_channel = wrapped_set_channel
+        await cog.join_channel(100, channel)
+
+        self.assertTrue(lock_held_during_set)
+        self.assertFalse(cog._get_lock(100).locked())
+        self.assertEqual(fake_redis.data["100"], "200")
+        await cog.cog_unload()
 
 
 if __name__ == "__main__":
